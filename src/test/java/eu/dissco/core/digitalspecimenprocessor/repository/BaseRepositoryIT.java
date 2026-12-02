@@ -1,7 +1,5 @@
 package eu.dissco.core.digitalspecimenprocessor.repository;
 
-import static org.testcontainers.containers.PostgreSQLContainer.IMAGE;
-
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.jooq.DSLContext;
@@ -13,6 +11,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
+
+import static org.testcontainers.postgresql.PostgreSQLContainer.IMAGE;
 
 @Testcontainers
 class BaseRepositoryIT {
