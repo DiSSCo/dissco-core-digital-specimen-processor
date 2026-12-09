@@ -69,7 +69,7 @@ class ElasticSearchRepositoryIT {
 		var creds = Base64.getEncoder()
 			.encodeToString((ELASTICSEARCH_USERNAME + ":" + ELASTICSEARCH_PASSWORD).getBytes());
 
-		restClient = Rest5Client.builder(new HttpHost("https", "localhost", container.getMappedPort(9200)))
+		restClient = Rest5Client.builder(new HttpHost("https", container.getHost(), container.getMappedPort(9200)))
 			.setDefaultHeaders(new Header[] { new BasicHeader("Authorization", "Basic " + creds) })
 			.setSSLContext(container.createSslContextFromCa())
 			.build();
