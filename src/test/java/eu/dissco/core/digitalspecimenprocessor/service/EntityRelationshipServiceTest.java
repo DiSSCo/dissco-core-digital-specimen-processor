@@ -11,6 +11,7 @@ import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.PHYSICAL_S
 import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.SECOND_HANDLE;
 import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.SPECIMEN_NAME;
 import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.TYPE_PID;
+import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.UPDATED;
 import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.VERSION;
 import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenAttributes;
 import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenDigitalMediaEvent;
@@ -103,6 +104,26 @@ class EntityRelationshipServiceTest {
 		var digitalSpecimen = givenDigitalSpecimenEvent();
 		var expected = new MediaRelationshipProcessResult(
 				List.of(givenEntityRelationship(MEDIA_PID, HAS_MEDIA.getRelationshipName())), List.of(), List.of());
+
+		// When
+		var result = entityRelationshipService.processMediaRelationshipsForSpecimen(currentSpecimens, digitalSpecimen,
+				Map.of(MEDIA_URL, givenDigitalMediaRecord()));
+
+		// Then
+		assertThat(result).isEqualTo(expected);
+	}
+
+	@Test
+	void testGetMediaErDuplicateEr() {
+		// Given
+		var currentRecord = givenDigitalSpecimenRecordWithMediaEr();
+		var newerDuplicateEr = givenEntityRelationship(MEDIA_PID, HAS_MEDIA.getRelationshipName())
+			.withDwcRelationshipEstablishedDate(UPDATED);
+		currentRecord.digitalSpecimenWrapper().attributes().getOdsHasEntityRelationships().addFirst(newerDuplicateEr);
+		var currentSpecimens = Map.of(PHYSICAL_SPECIMEN_ID, currentRecord);
+		var digitalSpecimen = givenDigitalSpecimenEvent(true);
+		var expected = new MediaRelationshipProcessResult(List.of(), List.of(),
+				List.of(givenEntityRelationship(MEDIA_PID, HAS_MEDIA.getRelationshipName())));
 
 		// When
 		var result = entityRelationshipService.processMediaRelationshipsForSpecimen(currentSpecimens, digitalSpecimen,

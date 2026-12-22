@@ -1,8 +1,14 @@
-# Dec 2, 2026
-# Issue with libssl3/libcrypto3/openssl
-CVE-2026-124709
-CVE-2026-107494
+# Dec 22, 2026
+# Issue with busybox/busybox-binsh/ssl_client
+CVE-2026-124747
+CVE-2026-140044
+CVE-2026-38754
 
 # Dec 2, 2026
-# Issue with busybox/busybox-binsh/ssl_client
-CVE-2026-140044
+# Issue with libcrypto3/libssl3/openssl
+CVE-2026-107494
+CVE-2026-124709
+
+# Dec 22, 2026
+# Issue with Tomcat, needs to be fixed by spring
+CVE-2026-118028

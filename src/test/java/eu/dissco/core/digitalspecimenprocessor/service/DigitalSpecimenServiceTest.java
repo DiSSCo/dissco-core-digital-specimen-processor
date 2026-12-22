@@ -1,59 +1,15 @@
 package eu.dissco.core.digitalspecimenprocessor.service;
 
-import static eu.dissco.core.digitalspecimenprocessor.domain.AgentRoleType.PROCESSING_SERVICE;
-import static eu.dissco.core.digitalspecimenprocessor.schema.Agent.Type.SCHEMA_SOFTWARE_APPLICATION;
-import static eu.dissco.core.digitalspecimenprocessor.schema.Identifier.DctermsType.DOI;
-import static eu.dissco.core.digitalspecimenprocessor.util.AgentUtils.createMachineAgent;
-import static eu.dissco.core.digitalspecimenprocessor.utils.AnnotationTestUtils.givenAnnotatedDigitalSpecimenRecord;
-import static eu.dissco.core.digitalspecimenprocessor.utils.AnnotationTestUtils.givenAnnotatedSpecimen;
-import static eu.dissco.core.digitalspecimenprocessor.utils.AnnotationTestUtils.givenAnnotation;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.ANOTHER_SPECIMEN_NAME;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.APP_HANDLE;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.APP_NAME;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.CREATED;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.DOI_PREFIX;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.HANDLE;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.MAPPER;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.ORGANISATION_ID;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.PHYSICAL_SPECIMEN_ID;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.PHYSICAL_SPECIMEN_ID_ALT;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.SECOND_HANDLE;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenDigitalSpecimenEvent;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenDigitalSpecimenRecord;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenDigitalSpecimenRecordWithMediaEr;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenEmptyMediaProcessResult;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenPidProcessResultSpecimen;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenPidRequest;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenUnequalDigitalSpecimenRecord;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenUpdatedDigitalSpecimenRecord;
-import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.givenUpdatedDigitalSpecimenTuple;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anySet;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.then;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mockStatic;
-
 import co.elastic.clients.elasticsearch.core.BulkResponse;
 import eu.dissco.core.digitalspecimenprocessor.domain.relation.MediaRelationshipProcessResult;
 import eu.dissco.core.digitalspecimenprocessor.domain.relation.PidProcessResult;
+import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenEvent;
 import eu.dissco.core.digitalspecimenprocessor.domain.specimen.UpdatedDigitalSpecimenTuple;
 import eu.dissco.core.digitalspecimenprocessor.exception.PidException;
 import eu.dissco.core.digitalspecimenprocessor.repository.DigitalSpecimenRepository;
 import eu.dissco.core.digitalspecimenprocessor.repository.ElasticSearchRepository;
 import eu.dissco.core.digitalspecimenprocessor.schema.EntityRelationship;
 import eu.dissco.core.digitalspecimenprocessor.web.PidComponent;
-import java.io.IOException;
-import java.net.URI;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import org.jooq.exception.DataAccessException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -63,6 +19,30 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.io.IOException;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static eu.dissco.core.digitalspecimenprocessor.domain.AgentRoleType.PROCESSING_SERVICE;
+import static eu.dissco.core.digitalspecimenprocessor.domain.EntityRelationshipType.HAS_MEDIA;
+import static eu.dissco.core.digitalspecimenprocessor.schema.Agent.Type.SCHEMA_SOFTWARE_APPLICATION;
+import static eu.dissco.core.digitalspecimenprocessor.schema.Identifier.DctermsType.DOI;
+import static eu.dissco.core.digitalspecimenprocessor.util.AgentUtils.createMachineAgent;
+import static eu.dissco.core.digitalspecimenprocessor.utils.AnnotationTestUtils.*;
+import static eu.dissco.core.digitalspecimenprocessor.utils.TestUtils.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockStatic;
 
 @ExtendWith(MockitoExtension.class)
 class DigitalSpecimenServiceTest {
@@ -317,6 +297,33 @@ class DigitalSpecimenServiceTest {
 	}
 
 	@Test
+	void testUpdatedSpecimenUnchangedMediaErNotDuplicated() throws Exception {
+		// Given
+		var unchangedMediaEr = givenEntityRelationship(MEDIA_PID, HAS_MEDIA.getRelationshipName());
+		var event = new DigitalSpecimenEvent(Set.of(MAS),
+				givenDigitalSpecimenWrapperWithMediaEr(PHYSICAL_SPECIMEN_ID, false), List.of(givenDigitalMediaEvent()),
+				false, true);
+		var tuple = new UpdatedDigitalSpecimenTuple(
+				givenUnequalDigitalSpecimenRecord(HANDLE, ANOTHER_SPECIMEN_NAME, ORGANISATION_ID, true), event,
+				new MediaRelationshipProcessResult(List.of(), List.of(), List.of(unchangedMediaEr)));
+		var pidMap = Map.of(PHYSICAL_SPECIMEN_ID, givenPidProcessResultSpecimen(true));
+		given(midsService.calculateMids(any())).willReturn(1);
+		given(bulkResponse.errors()).willReturn(false);
+		given(elasticRepository.indexDigitalSpecimen(anySet())).willReturn(bulkResponse);
+
+		// When
+		var result = digitalSpecimenService.updateExistingDigitalSpecimen(List.of(tuple), pidMap);
+
+		// Then
+		assertThat(result).hasSize(1);
+		var mediaErs = result.stream()
+			.flatMap(dsRecord -> dsRecord.digitalSpecimenWrapper().attributes().getOdsHasEntityRelationships().stream())
+			.filter(er -> HAS_MEDIA.getRelationshipName().equals(er.getDwcRelationshipOfResource()))
+			.toList();
+		assertThat(mediaErs).containsExactly(unchangedMediaEr);
+	}
+
+	@Test
 	void testUpdatedSpecimenDatabaseFails() {
 		// Given
 		var tuple = givenUpdatedDigitalSpecimenTuple(false, givenEmptyMediaProcessResult());
@@ -333,8 +340,7 @@ class DigitalSpecimenServiceTest {
 		assertThat(result).isEmpty();
 		then(elasticRepository).shouldHaveNoInteractions();
 		then(publisherService).shouldHaveNoInteractions();
-		then(rollbackService).should().rollbackUpdatedSpecimens(Set.of(updatedRecord), false, false,
-				true);
+		then(rollbackService).should().rollbackUpdatedSpecimens(Set.of(updatedRecord), false, false, true);
 	}
 
 	@Test
@@ -354,8 +360,7 @@ class DigitalSpecimenServiceTest {
 		assertThat(result).isEmpty();
 		then(repository).should().updateDigitalSpecimenRecord(Set.of(expectedRecord));
 		then(publisherService).shouldHaveNoInteractions();
-		then(rollbackService).should().rollbackUpdatedSpecimens(Set.of(updatedRecord), false, true,
-				true);
+		then(rollbackService).should().rollbackUpdatedSpecimens(Set.of(updatedRecord), false, true, true);
 	}
 
 	@Test
@@ -376,8 +381,8 @@ class DigitalSpecimenServiceTest {
 		assertThat(result).isEmpty();
 		then(repository).should().updateDigitalSpecimenRecord(Set.of(expectedRecord));
 		then(publisherService).shouldHaveNoInteractions();
-		then(rollbackService).should().handlePartiallyFailedElasticUpdateSpecimen(Set.of(updatedRecord), bulkResponse,
-				true);
+		then(rollbackService).should()
+			.handlePartiallyFailedElasticUpdateSpecimen(Set.of(updatedRecord), bulkResponse, true);
 	}
 
 	@Test
@@ -400,8 +405,7 @@ class DigitalSpecimenServiceTest {
 	void testApplyAnnotation() throws Exception {
 		// Given
 		given(repository.getDigitalSpecimenById(any())).willReturn(givenDigitalSpecimenRecord());
-		given(annotationService.applySingleAnnotation(any(), any(), any()))
-				.willReturn(givenAnnotatedSpecimen());
+		given(annotationService.applySingleAnnotation(any(), any(), any())).willReturn(givenAnnotatedSpecimen());
 		given(midsService.calculateMids(any())).willReturn(1);
 		given(elasticRepository.indexDigitalSpecimen(Set.of(givenAnnotatedDigitalSpecimenRecord(2))))
 			.willReturn(bulkResponse);
@@ -423,8 +427,7 @@ class DigitalSpecimenServiceTest {
 	void testApplyAnnotationNoPidUpdate() throws Exception {
 		// Given
 		given(repository.getDigitalSpecimenById(any())).willReturn(givenDigitalSpecimenRecord());
-		given(annotationService.applySingleAnnotation(any(), any(), any()))
-				.willReturn(givenAnnotatedSpecimen());
+		given(annotationService.applySingleAnnotation(any(), any(), any())).willReturn(givenAnnotatedSpecimen());
 		given(midsService.calculateMids(any())).willReturn(1);
 		given(elasticRepository.indexDigitalSpecimen(Set.of(givenAnnotatedDigitalSpecimenRecord(2))))
 			.willReturn(bulkResponse);
