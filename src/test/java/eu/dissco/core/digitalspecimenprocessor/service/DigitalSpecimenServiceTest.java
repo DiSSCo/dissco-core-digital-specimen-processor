@@ -317,7 +317,7 @@ class DigitalSpecimenServiceTest {
 		// Then
 		assertThat(result).hasSize(1);
 		var mediaErs = result.stream()
-			.map(dsRecord -> dsRecord.digitalSpecimenWrapper().attributes().getOdsHasEntityRelationships().getFirst())
+			.flatMap(dsRecord -> dsRecord.digitalSpecimenWrapper().attributes().getOdsHasEntityRelationships().stream())
 			.filter(er -> HAS_MEDIA.getRelationshipName().equals(er.getDwcRelationshipOfResource()))
 			.toList();
 		assertThat(mediaErs).containsExactly(unchangedMediaEr);

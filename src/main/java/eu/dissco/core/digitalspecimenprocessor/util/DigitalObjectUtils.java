@@ -59,4 +59,15 @@ public class DigitalObjectUtils {
 			.withOdsRelatedResourceURI(URI.create(DOI_PROXY + relatedResourceId));
 	}
 
+	// Returns the oldest of two entity relationships, the first one if they are equally
+	// old. A relationship without a date counts as the newest
+	public static EntityRelationship oldestRelationship(EntityRelationship er1, EntityRelationship er2) {
+		var date1 = er1.getDwcRelationshipEstablishedDate();
+		var date2 = er2.getDwcRelationshipEstablishedDate();
+		if (date2 != null && (date1 == null || date2.before(date1))) {
+			return er2;
+		}
+		return er1;
+	}
+
 }

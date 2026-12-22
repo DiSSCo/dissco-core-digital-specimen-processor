@@ -15,6 +15,8 @@ import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenWr
 import eu.dissco.core.digitalspecimenprocessor.schema.DigitalMedia;
 import eu.dissco.core.digitalspecimenprocessor.schema.DigitalSpecimen;
 import eu.dissco.core.digitalspecimenprocessor.schema.EntityRelationship;
+import eu.dissco.core.digitalspecimenprocessor.util.DigitalObjectUtils;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
@@ -43,7 +45,24 @@ public class EqualityService {
 			MediaRelationshipProcessResult mediaRelationshipProcessResult) {
 		return specimensAreEqual(currentDigitalSpecimen, digitalSpecimenWrapper)
 				&& mediaRelationshipProcessResult.newLinkedObjects().isEmpty()
-				&& mediaRelationshipProcessResult.tombstonedRelationships().isEmpty();
+				&& mediaRelationshipProcessResult.tombstonedRelationships().isEmpty()
+				&& !hasDuplicateMediaRelationships(currentDigitalSpecimen);
+	}
+
+	// Media relationships are ignored in the equality check, so we need to check
+	// separately for duplicates, which an update will remove
+	private static boolean hasDuplicateMediaRelationships(DigitalSpecimenRecord currentDigitalSpecimen) {
+		if (currentDigitalSpecimen == null || currentDigitalSpecimen.digitalSpecimenWrapper().attributes() == null) {
+			return false;
+		}
+		var mediaResourceIds = currentDigitalSpecimen.digitalSpecimenWrapper()
+			.attributes()
+			.getOdsHasEntityRelationships()
+			.stream()
+			.filter(er -> HAS_MEDIA.getRelationshipName().equals(er.getDwcRelationshipOfResource()))
+			.map(EntityRelationship::getDwcRelatedResourceID)
+			.toList();
+		return mediaResourceIds.size() > new HashSet<>(mediaResourceIds).size();
 	}
 
 	public boolean mediaAreEqual(DigitalMediaRecord currentDigitalMedia, DigitalMediaWrapper digitalMedia,
@@ -97,8 +116,7 @@ public class EqualityService {
 		var currentEntityRelationshipsMap = currentEntityRelationships.stream()
 			.collect(Collectors.toMap(EntityRelationship::getDwcRelatedResourceID, Function.identity(), (e1, e2) -> {
 				log.debug("Duplicate entity relationship found for resource");
-				// Return older of the two entity relationships
-				return e1.getDwcRelationshipEstablishedDate().after(e2.getDwcRelationshipEstablishedDate()) ? e1 : e2;
+				return DigitalObjectUtils.oldestRelationship(e1, e2);
 			}));
 		entityRelationships.forEach(entityRelationship -> {
 			var currentEntityRelationship = currentEntityRelationshipsMap

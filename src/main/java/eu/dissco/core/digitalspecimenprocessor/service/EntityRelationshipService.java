@@ -1,7 +1,5 @@
 package eu.dissco.core.digitalspecimenprocessor.service;
 
-import static eu.dissco.core.digitalspecimenprocessor.domain.EntityRelationshipType.HAS_MEDIA;
-import static eu.dissco.core.digitalspecimenprocessor.util.DigitalObjectUtils.DOI_PROXY;
 import eu.dissco.core.digitalspecimenprocessor.domain.media.DigitalMediaEvent;
 import eu.dissco.core.digitalspecimenprocessor.domain.media.DigitalMediaRecord;
 import eu.dissco.core.digitalspecimenprocessor.domain.relation.MediaRelationshipProcessResult;
@@ -9,16 +7,18 @@ import eu.dissco.core.digitalspecimenprocessor.domain.relation.PidProcessResult;
 import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenEvent;
 import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenRecord;
 import eu.dissco.core.digitalspecimenprocessor.schema.EntityRelationship;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Map.Entry;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
+import eu.dissco.core.digitalspecimenprocessor.util.DigitalObjectUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.util.*;
+import java.util.Map.Entry;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static eu.dissco.core.digitalspecimenprocessor.domain.EntityRelationshipType.HAS_MEDIA;
+import static eu.dissco.core.digitalspecimenprocessor.util.DigitalObjectUtils.DOI_PROXY;
 
 @Service
 @RequiredArgsConstructor
@@ -107,18 +107,32 @@ public class EntityRelationshipService {
 	private List<EntityRelationship> getUnchangedMediaEntityRelationships(
 			List<EntityRelationship> tombstonedMediaRelationships, List<EntityRelationship> currentMediaErs) {
 		var tombstonedSet = new HashSet<>(tombstonedMediaRelationships);
-		return currentMediaErs.stream().filter(er -> !tombstonedSet.contains(er)).toList();
+		var unchangedMediaErs = currentMediaErs.stream().filter(er -> !tombstonedSet.contains(er)).toList();
+		return removeDuplicateMediaRelationships(unchangedMediaErs);
+	}
+
+	/*
+	 * This will fix an issue where duplicate media ER's were introduced
+	 */
+	private static List<EntityRelationship> removeDuplicateMediaRelationships(List<EntityRelationship> mediaErs) {
+		var uniqueMediaErs = mediaErs.stream()
+			.collect(Collectors.toMap(EntityRelationship::getDwcRelatedResourceID, Function.identity(),
+					DigitalObjectUtils::oldestRelationship, LinkedHashMap::new));
+		if (uniqueMediaErs.size() < mediaErs.size()) {
+			log.debug("Removed {} duplicate media relationships", mediaErs.size() - uniqueMediaErs.size());
+		}
+		return new ArrayList<>(uniqueMediaErs.values());
 	}
 
 	private static List<EntityRelationship> getMediaEntityRelationshipsForSpecimen(
 			DigitalSpecimenRecord digitalSpecimenRecord) {
 		return digitalSpecimenRecord.digitalSpecimenWrapper()
-				.attributes()
-				.getOdsHasEntityRelationships()
-				.stream()
-				.filter(entityRelationship -> entityRelationship.getDwcRelationshipOfResource()
-						.equals(HAS_MEDIA.getRelationshipName()))
-				.toList();
+			.attributes()
+			.getOdsHasEntityRelationships()
+			.stream()
+			.filter(entityRelationship -> entityRelationship.getDwcRelationshipOfResource()
+				.equals(HAS_MEDIA.getRelationshipName()))
+			.toList();
 	}
 
 }

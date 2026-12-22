@@ -41,6 +41,7 @@ import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenWr
 import eu.dissco.core.digitalspecimenprocessor.schema.DigitalSpecimen;
 import eu.dissco.core.digitalspecimenprocessor.schema.DigitalSpecimen.OdsTopicDiscipline;
 import eu.dissco.core.digitalspecimenprocessor.schema.EntityRelationship;
+import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -105,6 +106,24 @@ class EqualityServiceTest {
 		var currentDigitalSpecimen = givenDigitalSpecimenRecord();
 		var digitalSpecimen = new DigitalSpecimenWrapper(PHYSICAL_SPECIMEN_ID, ANOTHER_SPECIMEN_NAME,
 				new DigitalSpecimen().withOdsTopicDiscipline(OdsTopicDiscipline.ECOLOGY), null);
+
+		// When
+		var result = equalityService.specimensAreEqual(currentDigitalSpecimen, digitalSpecimen,
+				givenEmptyMediaProcessResult());
+
+		// Then
+		assertThat(result).isFalse();
+	}
+
+	@Test
+	void testUnequalSpecimensDuplicateMediaEr() {
+		// Given
+		var currentDigitalSpecimen = givenDigitalSpecimenRecordWithMediaEr(HANDLE, PHYSICAL_SPECIMEN_ID, true);
+		currentDigitalSpecimen.digitalSpecimenWrapper()
+			.attributes()
+			.getOdsHasEntityRelationships()
+			.add(givenEntityRelationship(MEDIA_PID, HAS_MEDIA.getRelationshipName()));
+		var digitalSpecimen = changeTimestamps(givenDigitalSpecimenWrapper(true, true));
 
 		// When
 		var result = equalityService.specimensAreEqual(currentDigitalSpecimen, digitalSpecimen,
@@ -193,6 +212,29 @@ class EqualityServiceTest {
 
 		// Then
 		assertThat(result).isEqualTo(expected);
+	}
+
+	@Test
+	void testSetEntityRelationshipDateDuplicateUsesOldest() {
+		// Given
+		var newerEr = givenEntityRelationship().withDwcRelationshipEstablishedDate(UPDATED);
+		var olderEr = givenEntityRelationship();
+		var currentDigitalSpecimen = new DigitalSpecimenWrapper(PHYSICAL_SPECIMEN_ID, TYPE_PID,
+				new DigitalSpecimen().withOdsHasEntityRelationships(List.of(newerEr, olderEr)), ORIGINAL_DATA);
+		var incomingEr = givenEntityRelationship().withDwcRelationshipEstablishedDate(new Date(0));
+		var digitalSpecimenEvent = new DigitalSpecimenEvent(Set.of(MAS),
+				new DigitalSpecimenWrapper(PHYSICAL_SPECIMEN_ID, TYPE_PID,
+						new DigitalSpecimen().withOdsHasEntityRelationships(List.of(incomingEr)), ORIGINAL_DATA),
+				List.of(), false, true);
+
+		// When
+		var result = equalityService.setExistingEventDatesSpecimen(currentDigitalSpecimen, digitalSpecimenEvent,
+				givenEmptyMediaProcessResult());
+
+		// Then
+		assertThat(result.digitalSpecimenWrapper().attributes().getOdsHasEntityRelationships())
+			.extracting(EntityRelationship::getDwcRelationshipEstablishedDate)
+			.containsExactly(Date.from(CREATED));
 	}
 
 	@Test
