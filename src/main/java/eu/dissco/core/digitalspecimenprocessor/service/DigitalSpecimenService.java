@@ -1,18 +1,10 @@
 package eu.dissco.core.digitalspecimenprocessor.service;
 
-import static eu.dissco.core.digitalspecimenprocessor.domain.EntityRelationshipType.HAS_MEDIA;
-import static eu.dissco.core.digitalspecimenprocessor.util.DigitalObjectUtils.DOI_PROXY;
-import static java.util.stream.Collectors.toMap;
-
 import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import com.flipkart.zjsonpatch.Jackson3JsonDiff;
 import eu.dissco.core.digitalspecimenprocessor.domain.relation.MediaRelationshipProcessResult;
 import eu.dissco.core.digitalspecimenprocessor.domain.relation.PidProcessResult;
-import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenEvent;
-import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenRecord;
-import eu.dissco.core.digitalspecimenprocessor.domain.specimen.DigitalSpecimenWrapper;
-import eu.dissco.core.digitalspecimenprocessor.domain.specimen.UpdatedDigitalSpecimenRecord;
-import eu.dissco.core.digitalspecimenprocessor.domain.specimen.UpdatedDigitalSpecimenTuple;
+import eu.dissco.core.digitalspecimenprocessor.domain.specimen.*;
 import eu.dissco.core.digitalspecimenprocessor.exception.AnnotationProcessingException;
 import eu.dissco.core.digitalspecimenprocessor.exception.PidException;
 import eu.dissco.core.digitalspecimenprocessor.repository.DigitalSpecimenRepository;
@@ -22,17 +14,6 @@ import eu.dissco.core.digitalspecimenprocessor.schema.EntityRelationship;
 import eu.dissco.core.digitalspecimenprocessor.util.DigitalObjectUtils;
 import eu.dissco.core.digitalspecimenprocessor.web.PidComponent;
 import io.github.dissco.core.annotationlogic.schema.Annotation;
-import java.io.IOException;
-import java.time.Instant;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Map.Entry;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jooq.exception.DataAccessException;
@@ -41,6 +22,17 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.*;
+import java.util.Map.Entry;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static eu.dissco.core.digitalspecimenprocessor.domain.EntityRelationshipType.HAS_MEDIA;
+import static eu.dissco.core.digitalspecimenprocessor.util.DigitalObjectUtils.DOI_PROXY;
+import static java.util.stream.Collectors.toMap;
 
 @Service
 @RequiredArgsConstructor
@@ -128,9 +120,8 @@ public class DigitalSpecimenService {
 				currentSpecimen.digitalSpecimenWrapper().type(), digitalSpecimen,
 				currentSpecimen.digitalSpecimenWrapper().originalAttributes());
 		var digitalSpecimenRecord = new DigitalSpecimenRecord(id,
-				midsService.calculateMids(digitalSpecimenWrapper.attributes()),
-				currentSpecimen.version() + 1, currentSpecimen.created(), digitalSpecimenWrapper, Set.of(), false,
-				false, List.of());
+				midsService.calculateMids(digitalSpecimenWrapper.attributes()), currentSpecimen.version() + 1,
+				currentSpecimen.created(), digitalSpecimenWrapper, Set.of(), false, false, List.of());
 		var jsonPatch = createJsonPatch(currentSpecimen.digitalSpecimenWrapper().attributes(), digitalSpecimen);
 		// Note: we don't care about media process result/media events here, since we're
 		// not updating from a specimen event
@@ -254,6 +245,7 @@ public class DigitalSpecimenService {
 		var existingMediaRelationshipPids = mediaRelationshipProcessResult.unchangedRelationships()
 			.stream()
 			.map(EntityRelationship::getDwcRelatedResourceID)
+			.map(id -> id.replace(DOI_PROXY, ""))
 			.toList();
 		var newEntityRelationships = mediaPids.stream()
 			.filter(pid -> !existingMediaRelationshipPids.contains(pid))
